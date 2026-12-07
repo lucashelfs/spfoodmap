@@ -38,6 +38,7 @@ Goal: share the site on a food subreddit once curated (~20–25 places, ~12–15
 - [x] #2 Shareable country links (`#JP`), maps links, tags and price on cards. Blocked by #1.
 - [ ] #3 Link preview tags + screenshot. Screenshot once the map is well filled.
 - [x] #4 Batch support in the `add-restaurant` skill.
+- [ ] #5 Bigger phone map: start view fills the box (zoom out to whole world), full-screen map + tap-to-toggle pull-up panel on portrait phones.
 - Deferred: search/filter until ~60+ entries; neighborhood grouping at ~15+ places per country; database only if someone else starts curating.
 
 ## Agent skills
