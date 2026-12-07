@@ -1,6 +1,6 @@
 # Country reference
 
-Valid `countryCode` values for `data/restaurants.json`, generated from `data/countries-110m.geojson`. Two countries (Northern Cyprus, Somaliland) have no ISO code in this dataset and can't be used as a countryCode.
+Country codes the map can draw, generated from `data/countries-110m.geojson`. `countryCode` in `data/restaurants.json` may be any ISO 3166-1 alpha-2 code: codes not listed here (micro-states like `SG`, `HK`, `MT`) still work, but appear only in the country list, not on the map. Two countries (Northern Cyprus, Somaliland) have no ISO code in this dataset and can't be used as a countryCode.
 
 | Code | Country |
 |------|---------|

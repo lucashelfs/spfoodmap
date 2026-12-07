@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Interactive world map. User clicks a country, side panel shows curated São Paulo restaurants serving that country's cuisine. Manual curation, static site, no backend.
+Interactive world map. User clicks a country, a panel (side panel on wide screens, pull-up panel over a full-screen map on portrait phones) shows curated São Paulo restaurants serving that country's cuisine. Manual curation, static site, no backend.
 
 ## Architecture
 
@@ -43,7 +43,7 @@ Runtime deps: D3.js v7 (`d3.min.js`), loaded from unpkg CDN with a Subresource I
   "tags": ["optional"]
 }
 ```
-`countryCode` (ISO 3166-1 alpha-2) is the join key to the map — full valid list in `docs/COUNTRIES.md`. `notes` is the only per-language field (site UI has 3 languages, see below); `name`/`cuisine`/`neighborhood`/`address` stay in whatever language the curator wrote them. Full field reference: `docs/DATA_SCHEMA.md`. Currently 3 entries, 2 of them placeholders.
+`countryCode` (any ISO 3166-1 alpha-2) is the join key to the map — `docs/COUNTRIES.md` lists the codes the map can draw; others (e.g. `SG`, `HK`) appear only in the country list. `notes` is the only per-language field (site UI has 3 languages, see below); `name`/`cuisine`/`neighborhood`/`address` stay in whatever language the curator wrote them. Full field reference: `docs/DATA_SCHEMA.md`. All entries are real curated places; new ones are added with the `add-restaurant` skill (batches, one approval table).
 
 **`data/countries-110m.geojson`** — Natural Earth 110m admin-0 country polygons, sourced from nvkelso/natural-earth-vector (public domain), trimmed down to four properties per feature: `name` (English), `name_pt`, `name_es`, `iso_a2`. ~260KB. `iso_a2` is taken from Natural Earth's `ISO_A2_EH` field, not `ISO_A2` — the latter is `-99` for France, Norway, and a few others due to a disputed-territory data quirk in the source dataset.
 
@@ -58,7 +58,7 @@ Both files are fetched client-side at page load via `d3.json()`, in parallel (`P
 5. Fills, strokes and hover are pure CSS (`style.css`): paths with data get class `has-data` (green `#5cb87a`, pointer cursor); hover darkening (`#3f9c62`) only applies under `@media (hover: hover)` so taps don't leave it stuck on touch screens. `vector-effect: non-scaling-stroke` keeps borders the same thickness at any zoom.
 6. `select(code)` — called from a map click or a country-list button — toggles: selecting the already-selected country (or `select(null)`) clears the selection and goes back to the start view. Otherwise it stores `selectedCode`, toggles the `selected` class (dark 2px border, `raise()`d), **zooms to the country's bounds** (animated, clamped by `zoom.constrain()`; on portrait phones centered in the area above the half-open panel), opens the phone panel to half, and calls `renderPanel()` (which fills `#panel-body`). The panel always starts with a list of countries that have restaurants (`.country-list`, buttons with `aria-pressed`), which also covers keyboard users and countries too small to tap; then the localized country name, one `.restaurant-card` per restaurant (sorted by name with `localeCompare` in the current language), or an empty state. Each card shows name, cuisine — neighborhood (plus `$`–`$$$$` if `price` is set, with the BRL-per-person range from `STRINGS.price` as `title`/`aria-label`), address, localized `notes`, `tags` as chips, and an "Open in maps" link (Google Maps search URL for `name, address`, new tab). Countries missing from the 110m data (e.g. `SG`, `HK`, `MT`) still work from the list, named via `Intl.DisplayNames`. The panel is built with `textContent`, never `innerHTML`.
 7. URL hash: `select()` writes the selected code to the hash (`#JP`) or removes it on deselect, via `history.replaceState` so no history entries are added (Back leaves the site). On load and on `hashchange`, `selectFromHash()` selects a valid code (in `byCountry` or `featureByCode`, case-insensitive) — only when it differs from the current selection, so it never toggles one off; an empty hash clears the selection. Unknown codes are ignored.
-8. Zoom/pan: `d3.zoom()` on the `<svg>`, `translateExtent` = the world so it can't be panned off-screen (no wrap-around). **Start view**: on portrait phones (`PHONE` media query) the map **fills** the box, centered on São Paulo; on wide screens it **fits** the whole world (filling a desktop box would crop ~40% of the width, e.g. Japan). Zooming out always reaches the whole world (`fit`). A "Whole world" button (`#reset-zoom`, top-left of the map, localized) appears whenever the view isn't the untouched start view or a country is selected; it calls `select(null)`, clearing the selection (highlight + panel) and animating back to the start view.
+8. Zoom/pan: `d3.zoom()` on the `<svg>`, `translateExtent` = the world so it can't be panned off-screen (no wrap-around). **Start view**: on portrait phones (`PHONE` media query) the map **fills** the box, centered on São Paulo; on wide screens it **fits** the whole world (filling a desktop box would crop ~40% of the width, e.g. Japan). Zooming out always reaches the whole world (`fit`). A "Reset map" button (`#reset-zoom`, top-left of the map, localized) appears whenever the view isn't the untouched start view or a country is selected; it calls `select(null)`, clearing the selection (highlight + panel) and animating back to the start view.
 9. Phone pull-up panel: `#panel[data-sheet]` is `collapsed` (handle + country row) at start and when nothing is selected, `half` when a country is selected, `full` via the handle (`#sheet-handle`, toggles half ↔ full). Tap only, no drag. `SHEET_HALF` in `app.js` must match the `half` height in `style.css`. Back still leaves the site (no history entries).
 
 ## Internationalization
@@ -83,5 +83,5 @@ Live on GitHub Pages: `https://lucashelfs.github.io/spfoodmap/` (page served fro
 
 - No search/filter in the panel.
 - No automated tests.
-- Restaurant list is almost entirely placeholder data.
+- Restaurant list is still small (growing toward ~20–25 places before sharing).
 - Restaurant `name`/`cuisine`/`neighborhood`/`address` aren't translatable, only `notes` is.
