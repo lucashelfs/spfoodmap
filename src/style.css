@@ -25,7 +25,22 @@ header p { margin: 0; color: #666; font-size: 0.9rem; }
 #lang-switcher button.active { background: #2a6f4b; color: #fff; border-color: #2a6f4b; }
 
 #layout { display: flex; flex: 1 1 auto; min-height: 0; }
-#map { flex: 1; min-width: 0; overflow: hidden; background: #cfe8f3; }
+#map { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #cfe8f3; }
+#reset-zoom {
+  position: absolute;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 1;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.8rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
 /* overflow: visible lets the zoomed map fill the letterbox bands around the viewBox */
 #map svg { display: block; width: 100%; height: 100%; overflow: visible; }
 #map path { fill: #ccc; stroke: #888; stroke-width: 0.5; vector-effect: non-scaling-stroke; }

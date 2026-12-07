@@ -55,11 +55,11 @@ Both files are fetched client-side at page load via `d3.json()`, in parallel (`P
 4. **No basemap tiles.** Ocean/background is a flat CSS color (`#cfe8f3`) on `#map`; only country shapes are drawn. This is deliberate — raster tile providers (tried: OSM direct, CARTO) either blocked hotlinking or required auth; SVG-only avoids that whole class of dependency.
 5. Fills, strokes and hover are pure CSS (`style.css`): paths with data get class `has-data` (green `#5cb87a`, pointer cursor); hover darkening (`#3f9c62`) only applies under `@media (hover: hover)` so taps don't leave it stuck on touch screens. `vector-effect: non-scaling-stroke` keeps borders the same thickness at any zoom.
 6. `select(code)` — called from a map click or a country-list button — stores `selectedCode`, toggles the `selected` class (dark 2px border, `raise()`d), **zooms to the country's bounds** (animated, max 12×, clamped by `zoom.constrain()`), and calls `renderPanel()`. The panel always starts with a list of countries that have restaurants (`.country-list`, buttons with `aria-pressed`), which also covers keyboard users and countries too small to tap; then the localized country name, one `.restaurant-card` per restaurant, or an empty state. Countries missing from the 110m data (e.g. `SG`, `HK`, `MT`) still work from the list, named via `Intl.DisplayNames`. The panel is built with `textContent`, never `innerHTML`.
-7. Zoom/pan: `d3.zoom()` on the `<svg>`, scale 1–12, `translateExtent` = the viewBox so the world can't be panned off-screen.
+7. Zoom/pan: `d3.zoom()` on the `<svg>`, scale 1–12, `translateExtent` = the viewBox so the world can't be panned off-screen. A "Whole world" button (`#reset-zoom`, top-left of the map, localized) appears whenever zoomed in and animates back to the full world; the selection is kept.
 
 ## Internationalization
 
-Three languages: `pt`, `en`, `es`. `STRINGS` object in `app.js` holds UI chrome text (title, subtitle, hint, country-list label, empty state, load error). Language resolution order: `localStorage["spfoodmap-lang"]` override → `navigator.language` prefix if it's one of the 3 → `en` fallback. Toggle buttons in the header (`#lang-switcher`) call `setLang()`, which persists the choice and re-renders both the static chrome and the panel.
+Three languages: `pt`, `en`, `es`. `STRINGS` object in `app.js` holds UI chrome text (title, subtitle, hint, country-list label, reset-zoom button, empty state, load error). Language resolution order: `localStorage["spfoodmap-lang"]` override → `navigator.language` prefix if it's one of the 3 → `en` fallback. Toggle buttons in the header (`#lang-switcher`) call `setLang()`, which persists the choice and re-renders both the static chrome and the panel.
 
 Country names are localized via `name`/`name_pt`/`name_es` on each GeoJSON feature (sourced from Natural Earth's multilingual name fields). Restaurant `notes` is a per-language object, falling back to `en` if the current language is missing. Other restaurant fields (`name`, `cuisine`, `neighborhood`, `address`) are not translated — single value as curated.
 
@@ -80,5 +80,4 @@ Live on GitHub Pages: `https://lucashelfs.github.io/spfoodmap/` (redirects to `s
 - No search/filter in the panel.
 - No automated tests.
 - Restaurant list is almost entirely placeholder data.
-- No zoom-reset control.
 - Restaurant `name`/`cuisine`/`neighborhood`/`address` aren't translatable, only `notes` is.

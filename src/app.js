@@ -12,6 +12,7 @@ const STRINGS = {
     subtitle: "Click a country to see restaurants in São Paulo serving that cuisine.",
     hint: "Tap a highlighted country on the map, or pick one above.",
     countries: "Countries with restaurants",
+    reset: "Whole world",
     empty: "No restaurants curated for this country yet.",
     loadError: "Failed to load map data",
   },
@@ -20,6 +21,7 @@ const STRINGS = {
     subtitle: "Clique em um país para ver restaurantes em São Paulo com aquela culinária.",
     hint: "Toque em um país destacado no mapa ou escolha um acima.",
     countries: "Países com restaurantes",
+    reset: "Mundo inteiro",
     empty: "Nenhum restaurante cadastrado para este país ainda.",
     loadError: "Falha ao carregar os dados do mapa",
   },
@@ -28,6 +30,7 @@ const STRINGS = {
     subtitle: "Haz clic en un país para ver restaurantes en São Paulo con esa cocina.",
     hint: "Toca un país destacado en el mapa o elige uno arriba.",
     countries: "Países con restaurantes",
+    reset: "Mundo entero",
     empty: "Todavía no hay restaurantes para este país.",
     loadError: "Error al cargar los datos del mapa",
   },
@@ -50,6 +53,7 @@ const panel = document.getElementById("panel");
 const mapEl = document.getElementById("map");
 const titleEl = document.getElementById("title");
 const subtitleEl = document.getElementById("subtitle");
+const resetBtn = document.getElementById("reset-zoom");
 
 let selectedCode = null;
 let byCountry = {};
@@ -131,6 +135,7 @@ function applyStaticText() {
   document.documentElement.lang = currentLang;
   titleEl.textContent = t("title");
   subtitleEl.textContent = t("subtitle");
+  resetBtn.textContent = t("reset");
   document.querySelectorAll("#lang-switcher button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.lang === currentLang);
   });
@@ -177,8 +182,12 @@ async function main() {
     .zoom()
     .scaleExtent([1, MAX_ZOOM])
     .translateExtent([[0, 0], [W, H]])
-    .on("zoom", (event) => g.attr("transform", event.transform));
+    .on("zoom", (event) => {
+      g.attr("transform", event.transform);
+      resetBtn.hidden = event.transform.k === 1; // translateExtent forces x=y=0 at k=1
+    });
   svg.call(zoom);
+  resetBtn.addEventListener("click", () => svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity));
 
   g.selectAll("path")
     .data(countries.features)
