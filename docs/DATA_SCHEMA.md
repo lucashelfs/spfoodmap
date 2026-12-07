@@ -10,6 +10,7 @@ File: `data/restaurants.json` — a JSON array of restaurant objects.
   "cuisine": "Japanese",
   "neighborhood": "Liberdade",
   "address": "Street, number - Neighborhood, São Paulo",
+  "price": 2,
   "notes": { "en": "...", "pt": "...", "es": "..." },
   "tags": ["optional", "labels"]
 }
@@ -17,8 +18,9 @@ File: `data/restaurants.json` — a JSON array of restaurant objects.
 
 Field notes:
 - `id`: unique, kebab-case, used as React/DOM key.
-- `countryCode`: ISO 3166-1 alpha-2 (e.g. `JP`, `BR`, `IT`). Must match the `iso_a2` property in `data/countries-110m.geojson` — that's how the map links a country click to its restaurants. Full reference list: `docs/COUNTRIES.md`.
+- `countryCode`: any valid ISO 3166-1 alpha-2 code (e.g. `JP`, `BR`, `IT`), uppercase, never `-99`. If it matches an `iso_a2` in `data/countries-110m.geojson`, the map links that country's click to its restaurants; codes missing from the 110m map (micro-states like `SG`, `HK`, `MT`) appear only in the country list. Codes the map can draw: `docs/COUNTRIES.md`.
 - `name`, `cuisine`, `neighborhood`, `address`: single value, curator's choice of language — not translated per the site's language toggle.
+- `price`: optional integer 1–4, BRL per person: `1` under R$60, `2` R$60–120, `3` R$120–250, `4` over R$250. Omit when unknown.
 - `notes`: optional, per-language object (`en`/`pt`/`es`). Missing a language falls back to `en`. Omit the whole field if there's nothing to say.
 - `tags`: optional, defaults to `[]`.
 
