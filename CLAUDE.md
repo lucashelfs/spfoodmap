@@ -33,3 +33,17 @@ Don't introduce React/Vite/webpack/etc. for this project unless the scope genuin
 - [ ] Replace placeholder restaurant entries in `data/restaurants.json` with real curated picks (in all 3 languages for `notes`).
 - [ ] Search/filter UI in the panel.
 - [ ] If curation grows past a few dozen entries or needs multi-user editing, revisit the "no database" decision above.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `lucashelfs/spfoodmap`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root (created lazily). See `docs/agents/domain.md`.
