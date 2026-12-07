@@ -16,13 +16,15 @@ File: `data/restaurants.json` — a JSON array of restaurant objects.
 }
 ```
 
+Keep keys in this order: `id, name, countryCode, cuisine, neighborhood, address, price, notes, tags`.
+
 Field notes:
 - `id`: unique, kebab-case, used as React/DOM key.
 - `countryCode`: any valid ISO 3166-1 alpha-2 code (e.g. `JP`, `BR`, `IT`), uppercase, never `-99`. If it matches an `iso_a2` in `data/countries-110m.geojson`, the map links that country's click to its restaurants; codes missing from the 110m map (micro-states like `SG`, `HK`, `MT`) appear only in the country list. Codes the map can draw: `docs/COUNTRIES.md`.
 - `name`, `cuisine`, `neighborhood`, `address`: single value, curator's choice of language — not translated per the site's language toggle.
-- `price`: optional integer 1–4, BRL per person: `1` under R$60, `2` R$60–120, `3` R$120–250, `4` over R$250. Omit when unknown.
+- `price`: optional integer 1–4, shown on the card as `$`–`$$$$` with a localized tooltip, in BRL per person: `1` < R$60, `2` R$60–120, `3` R$120–250, `4` > R$250. Omit if unknown (nothing is shown).
 - `notes`: optional, per-language object (`en`/`pt`/`es`). Missing a language falls back to `en`. Omit the whole field if there's nothing to say.
-- `tags`: optional, defaults to `[]`.
+- `tags`: optional, defaults to `[]`. Displayed on the card as small chips, as written (not translated). No filtering by tag.
 
 ## Country borders file
 

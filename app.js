@@ -15,6 +15,8 @@ const STRINGS = {
     reset: "Whole world",
     empty: "No restaurants curated for this country yet.",
     loadError: "Failed to load map data",
+    openInMaps: "Open in maps",
+    price: ["under R$60 per person", "R$60–120 per person", "R$120–250 per person", "over R$250 per person"],
   },
   pt: {
     title: "Mapa Mundi da Gastronomia em São Paulo",
@@ -24,6 +26,8 @@ const STRINGS = {
     reset: "Mundo inteiro",
     empty: "Nenhum restaurante cadastrado para este país ainda.",
     loadError: "Falha ao carregar os dados do mapa",
+    openInMaps: "Abrir no mapa",
+    price: ["até R$60 por pessoa", "R$60–120 por pessoa", "R$120–250 por pessoa", "acima de R$250 por pessoa"],
   },
   es: {
     title: "Mapa Mundial de la Gastronomía en São Paulo",
@@ -33,6 +37,8 @@ const STRINGS = {
     reset: "Mundo entero",
     empty: "Todavía no hay restaurantes para este país.",
     loadError: "Error al cargar los datos del mapa",
+    openInMaps: "Abrir en el mapa",
+    price: ["menos de R$60 por persona", "R$60–120 por persona", "R$120–250 por persona", "más de R$250 por persona"],
   },
 };
 
@@ -79,8 +85,26 @@ function el(tag, className, text) {
 function restaurantCard(r) {
   const div = el("div", "restaurant-card");
   const notes = r.notes && (r.notes[currentLang] || r.notes.en);
-  div.append(el("h3", null, r.name), el("p", "meta", `${r.cuisine} — ${r.neighborhood}`), el("p", "meta", r.address));
+  const meta = el("p", "meta", `${r.cuisine} — ${r.neighborhood}`);
+  if (r.price >= 1 && r.price <= 4) {
+    const price = el("span", "price", "$".repeat(r.price));
+    price.title = t("price")[r.price - 1];
+    price.setAttribute("role", "img");
+    price.setAttribute("aria-label", price.title);
+    meta.append(" · ", price);
+  }
+  div.append(el("h3", null, r.name), meta, el("p", "meta", r.address));
   if (notes) div.append(el("p", "notes", notes));
+  if (r.tags?.length) {
+    const tags = el("ul", "tags");
+    tags.append(...r.tags.map((tag) => el("li", null, tag)));
+    div.append(tags);
+  }
+  const link = el("a", "maps-link", t("openInMaps"));
+  link.href = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(`${r.name}, ${r.address}`);
+  link.target = "_blank";
+  link.rel = "noopener";
+  div.append(link);
   return div;
 }
 
@@ -111,12 +135,16 @@ function renderPanel() {
     panel.append(el("p", "empty", t("empty")));
     return;
   }
-  panel.append(...restaurants.map(restaurantCard));
+  panel.append(
+    ...[...restaurants].sort((a, b) => a.name.localeCompare(b.name, currentLang)).map(restaurantCard)
+  );
 }
 
 // Selecting the already-selected country (or null) deselects and zooms back to the whole world.
 function select(code) {
   selectedCode = code === selectedCode ? null : code;
+  // replaceState, not pushState: Back should leave the site, not step through countries.
+  history.replaceState(null, "", selectedCode ? `#${selectedCode}` : location.pathname + location.search);
   g.selectAll("path").classed("selected", (d) => d.properties.iso_a2 === selectedCode);
   g.selectAll("path.selected").raise();
 
@@ -134,6 +162,16 @@ function select(code) {
   }
   svg.transition().duration(750).call(zoom.transform, target);
   renderPanel();
+}
+
+// Shareable links: #JP selects Japan. Only acts when the hash differs, so it never toggles a country off.
+function selectFromHash() {
+  const code = location.hash.slice(1).toUpperCase();
+  if (!code) {
+    if (selectedCode) select(null);
+  } else if (code !== selectedCode && /^[A-Z]{2}$/.test(code) && (code in byCountry || code in featureByCode)) {
+    select(code);
+  }
 }
 
 function applyStaticText() {
@@ -202,6 +240,9 @@ async function main() {
     .on("click", (event, d) => {
       if (d.properties.iso_a2 !== NO_CODE) select(d.properties.iso_a2);
     });
+
+  selectFromHash();
+  window.addEventListener("hashchange", selectFromHash);
 }
 
 main().catch((err) => {
