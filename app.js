@@ -16,7 +16,7 @@ const STRINGS = {
     titleShort: "World Food Map · SP",
     sheet: "Expand or shrink the list",
     subtitle: "Click a country to see restaurants in São Paulo serving that cuisine.",
-    hint: "Tap a highlighted country on the map, or pick one above.",
+    hint: "Pick a highlighted country on the map or in the list above.",
     countries: "Countries with restaurants",
     reset: "Reset map",
     empty: "No restaurants curated for this country yet.",
@@ -29,7 +29,7 @@ const STRINGS = {
     titleShort: "Gastronomia do Mundo · SP",
     sheet: "Expandir ou recolher a lista",
     subtitle: "Clique em um país para ver restaurantes em São Paulo com aquela culinária.",
-    hint: "Toque em um país destacado no mapa ou escolha um acima.",
+    hint: "Escolha um país destacado no mapa ou na lista acima.",
     countries: "Países com restaurantes",
     reset: "Redefinir mapa",
     empty: "Nenhum restaurante cadastrado para este país ainda.",
@@ -42,7 +42,7 @@ const STRINGS = {
     titleShort: "Gastronomía del Mundo · SP",
     sheet: "Expandir o contraer la lista",
     subtitle: "Haz clic en un país para ver restaurantes en São Paulo con esa cocina.",
-    hint: "Toca un país destacado en el mapa o elige uno arriba.",
+    hint: "Elige un país destacado en el mapa o en la lista de arriba.",
     countries: "Países con restaurantes",
     reset: "Restablecer mapa",
     empty: "Todavía no hay restaurantes para este país.",
@@ -108,7 +108,7 @@ function restaurantCard(r) {
     price.setAttribute("aria-label", price.title);
     meta.append(" · ", price);
   }
-  div.append(el("h3", null, r.name), meta, el("p", "meta", r.address));
+  div.append(el("h3", null, r.name), meta, el("p", "meta", r.address.split(" - ")[0]));
   if (notes) div.append(el("p", "notes", notes));
   if (r.tags?.length) {
     const tags = el("ul", "tags");
@@ -175,8 +175,10 @@ function countryView(f) {
   return view([(x0 + x1) / 2, (y0 + y1) / 2], k, visibleH);
 }
 
+const REDUCED_MOTION = matchMedia("(prefers-reduced-motion: reduce)");
+
 function moveTo(t, animate) {
-  (animate ? svg.transition().duration(750) : svg).call(zoom.transform, t);
+  (animate && !REDUCED_MOTION.matches ? svg.transition().duration(750) : svg).call(zoom.transform, t);
 }
 
 function updateResetBtn() {
