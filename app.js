@@ -1,7 +1,11 @@
-// Map is drawn once into a fixed W×H viewBox; the browser scales it to any screen size,
-// so resizing/rotating never needs a re-fit and the zoom transform stays valid.
+// Map paths are drawn once in fixed W×H "world units"; the zoom transform maps them to the
+// #map box in pixels. layout() recomputes the fit/fill scales whenever the box resizes.
 const W = 960;
-const MAX_ZOOM = 12;
+const MAX_ZOOM = 12; // relative to the "fill" scale
+const SAO_PAULO = [-46.63, -23.55];
+// Portrait phones: full-screen map + pull-up panel. Keep in sync with the media query in style.css.
+const PHONE = matchMedia("(max-width: 700px) and (orientation: portrait)");
+const SHEET_HALF = 0.5; // keep in sync with #panel[data-sheet="half"] height in style.css
 const NO_CODE = "-99"; // Natural Earth's code for Northern Cyprus / Somaliland
 const LANG_KEY = "spfoodmap-lang";
 const SUPPORTED_LANGS = ["pt", "en", "es"];
@@ -9,6 +13,8 @@ const SUPPORTED_LANGS = ["pt", "en", "es"];
 const STRINGS = {
   en: {
     title: "World Food Map of São Paulo",
+    titleShort: "World Food Map · SP",
+    sheet: "Expand or shrink the list",
     subtitle: "Click a country to see restaurants in São Paulo serving that cuisine.",
     hint: "Tap a highlighted country on the map, or pick one above.",
     countries: "Countries with restaurants",
@@ -20,6 +26,8 @@ const STRINGS = {
   },
   pt: {
     title: "Mapa Mundi da Gastronomia em São Paulo",
+    titleShort: "Gastronomia do Mundo · SP",
+    sheet: "Expandir ou recolher a lista",
     subtitle: "Clique em um país para ver restaurantes em São Paulo com aquela culinária.",
     hint: "Toque em um país destacado no mapa ou escolha um acima.",
     countries: "Países com restaurantes",
@@ -31,6 +39,8 @@ const STRINGS = {
   },
   es: {
     title: "Mapa Mundial de la Gastronomía en São Paulo",
+    titleShort: "Gastronomía del Mundo · SP",
+    sheet: "Expandir o contraer la lista",
     subtitle: "Haz clic en un país para ver restaurantes en São Paulo con esa cocina.",
     hint: "Toca un país destacado en el mapa o elige uno arriba.",
     countries: "Países con restaurantes",
@@ -55,9 +65,12 @@ function t(key) {
   return STRINGS[currentLang][key];
 }
 
-const panel = document.getElementById("panel");
+const panelEl = document.getElementById("panel");
+const panel = document.getElementById("panel-body");
+const sheetHandle = document.getElementById("sheet-handle");
 const mapEl = document.getElementById("map");
 const titleEl = document.getElementById("title");
+const titleShortEl = document.getElementById("title-short");
 const subtitleEl = document.getElementById("subtitle");
 const resetBtn = document.getElementById("reset-zoom");
 
@@ -65,6 +78,8 @@ let selectedCode = null;
 let byCountry = {};
 let featureByCode = {};
 let svg, g, zoom, path, H;
+let bw, bh, fit, fill, startCenter; // #map box size (px), whole-world-fits / box-covered scales
+let atStart = true; // showing the start view, untouched by the user
 
 // Natural Earth 110m lacks micro-states (e.g. SG, HK, MT): fall back to the browser's region names.
 function countryName(code) {
@@ -140,7 +155,51 @@ function renderPanel() {
   );
 }
 
-// Selecting the already-selected country (or null) deselects and zooms back to the whole world.
+// Transform that puts world point `center` in the middle of the visible box area.
+function view(center, k, visibleH = bh) {
+  const t = d3.zoomIdentity.translate(bw / 2, visibleH / 2).scale(k).translate(-center[0], -center[1]);
+  return zoom.constrain()(t, [[0, 0], [bw, bh]], zoom.translateExtent());
+}
+
+// Phones open filled and centered on São Paulo; wide screens fit the whole world
+// (filling a desktop box would crop ~40% of the world, e.g. Japan).
+function startView() {
+  return PHONE.matches ? view(startCenter, fill) : view([W / 2, H / 2], fit);
+}
+
+// Zoom so small countries become big enough to see and tap, centered above the half-open sheet.
+function countryView(f) {
+  const [[x0, y0], [x1, y1]] = path.bounds(f);
+  const visibleH = PHONE.matches ? bh * (1 - SHEET_HALF) : bh;
+  const k = Math.max(fit, Math.min(fill * MAX_ZOOM, 0.8 * Math.min(bw / (x1 - x0), visibleH / (y1 - y0))));
+  return view([(x0 + x1) / 2, (y0 + y1) / 2], k, visibleH);
+}
+
+function moveTo(t, animate) {
+  (animate ? svg.transition().duration(750) : svg).call(zoom.transform, t);
+}
+
+function updateResetBtn() {
+  resetBtn.hidden = atStart && !selectedCode;
+}
+
+// Measure the box, update zoom limits, re-apply the view. Runs on load and on every resize/rotation.
+function layout() {
+  const prev = bw && d3.zoomTransform(svg.node());
+  const prevCenter = prev && prev.invert([bw / 2, bh / 2]);
+  bw = mapEl.clientWidth;
+  bh = mapEl.clientHeight;
+  if (!bw || !bh) return;
+  fit = Math.min(bw / W, bh / H);
+  fill = Math.max(bw / W, bh / H);
+  zoom.extent([[0, 0], [bw, bh]]).scaleExtent([fit, fill * MAX_ZOOM]);
+  const f = featureByCode[selectedCode];
+  if (f) moveTo(countryView(f));
+  else if (atStart || !prev) moveTo(startView());
+  else moveTo(view(prevCenter, Math.max(fit, Math.min(fill * MAX_ZOOM, prev.k)))); // keep the user's view
+}
+
+// Selecting the already-selected country (or null) deselects and goes back to the start view.
 function select(code) {
   selectedCode = code === selectedCode ? null : code;
   // replaceState, not pushState: Back should leave the site, not step through countries.
@@ -148,19 +207,11 @@ function select(code) {
   g.selectAll("path").classed("selected", (d) => d.properties.iso_a2 === selectedCode);
   g.selectAll("path.selected").raise();
 
-  let target = d3.zoomIdentity;
   const f = featureByCode[selectedCode];
-  if (f) {
-    // Zoom so small countries become big enough to see and tap.
-    const [[x0, y0], [x1, y1]] = path.bounds(f);
-    const k = Math.max(1, Math.min(MAX_ZOOM, 0.8 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
-    target = zoom.constrain()(
-      d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2),
-      [[0, 0], [W, H]],
-      zoom.translateExtent()
-    );
-  }
-  svg.transition().duration(750).call(zoom.transform, target);
+  atStart = !f;
+  moveTo(f ? countryView(f) : startView(), true);
+  panelEl.dataset.sheet = selectedCode ? "half" : "collapsed";
+  updateResetBtn();
   renderPanel();
 }
 
@@ -177,6 +228,8 @@ function selectFromHash() {
 function applyStaticText() {
   document.documentElement.lang = currentLang;
   titleEl.textContent = t("title");
+  titleShortEl.textContent = t("titleShort");
+  sheetHandle.setAttribute("aria-label", t("sheet"));
   subtitleEl.textContent = t("subtitle");
   resetBtn.textContent = t("reset");
   document.querySelectorAll("#lang-switcher button").forEach((btn) => {
@@ -217,20 +270,23 @@ async function main() {
   const projection = d3.geoNaturalEarth1().fitWidth(W, countries);
   path = d3.geoPath(projection);
   H = Math.ceil(path.bounds(countries)[1][1]);
-  mapEl.style.setProperty("--map-ratio", `${W} / ${H}`);
+  startCenter = [projection(SAO_PAULO)[0], H / 2];
 
-  svg = d3.select("#map").append("svg").attr("viewBox", `0 0 ${W} ${H}`);
+  svg = d3.select("#map").append("svg");
   g = svg.append("g");
   zoom = d3
     .zoom()
-    .scaleExtent([1, MAX_ZOOM])
     .translateExtent([[0, 0], [W, H]])
     .on("zoom", (event) => {
       g.attr("transform", event.transform);
-      resetBtn.hidden = event.transform.k === 1; // translateExtent forces x=y=0 at k=1
+      if (event.sourceEvent) atStart = false; // user pan/zoom, not a programmatic move
+      updateResetBtn();
     });
   svg.call(zoom);
   resetBtn.addEventListener("click", () => select(null));
+  sheetHandle.addEventListener("click", () => {
+    panelEl.dataset.sheet = panelEl.dataset.sheet === "half" ? "full" : "half";
+  });
 
   g.selectAll("path")
     .data(countries.features)
@@ -241,6 +297,8 @@ async function main() {
       if (d.properties.iso_a2 !== NO_CODE) select(d.properties.iso_a2);
     });
 
+  layout();
+  new ResizeObserver(layout).observe(mapEl);
   selectFromHash();
   window.addEventListener("hashchange", selectFromHash);
 }

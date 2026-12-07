@@ -16,7 +16,7 @@ Don't introduce React/Vite/webpack/etc. for this project unless the scope genuin
 - `data/restaurants.json` — the curated restaurant list. Schema in `docs/DATA_SCHEMA.md`. Use the `add-restaurant` skill (`.claude/skills/add-restaurant/`) to add an entry from a prose description instead of hand-editing the JSON.
 - `data/countries-110m.geojson` — world country borders, trimmed to four properties per feature: `name` (English), `name_pt`, `name_es`, `iso_a2` (ISO 3166-1 alpha-2, from Natural Earth's `ISO_A2_EH` field — see Conventions). Source: Natural Earth 110m via nvkelso/natural-earth-vector, public domain.
 - `docs/COUNTRIES.md` — generated reference table of every valid `countryCode`. Regenerate from `countries-110m.geojson` if that file changes.
-- `app.js` — loads both JSON files, renders the D3 SVG map, highlights countries present in `restaurants.json`, `select()` (map click or panel country-list button) highlights + zooms to the country and renders the side panel, handles PT/EN/ES language switching (`STRINGS`, `setLang()`). Map lives in a fixed SVG `viewBox`, so the browser handles resize/rotation — don't add resize handlers or re-fit the projection. Map colors/hover live in `style.css`, not JS.
+- `app.js` — loads both JSON files, renders the D3 SVG map, highlights countries present in `restaurants.json`, `select()` (map click or panel country-list button) highlights + zooms to the country and renders the side panel, handles PT/EN/ES language switching (`STRINGS`, `setLang()`). Paths are in fixed world units; `layout()` (on load + `ResizeObserver`) sets fit/fill zoom limits from the `#map` box and re-applies the view — don't re-fit the projection. Portrait phones (`PHONE` query, mirrored in `style.css`) get a fill start view centered on São Paulo and a tap-to-toggle pull-up panel (`#panel[data-sheet]`); wide screens fit the whole world with a side panel. Map colors/hover live in `style.css`, not JS.
 - `index.html` / `style.css` — page shell + styling.
 - `src/index.html` — redirect stub only, keeps old `…/src/…#XX` links working (forwards the hash). Don't put app code back in `src/`.
 
@@ -38,7 +38,7 @@ Goal: share the site on a food subreddit once curated (~20–25 places, ~12–15
 - [x] #2 Shareable country links (`#JP`), maps links, tags and price on cards. Blocked by #1.
 - [ ] #3 Link preview tags + screenshot. Screenshot once the map is well filled.
 - [x] #4 Batch support in the `add-restaurant` skill.
-- [ ] #5 Bigger phone map: start view fills the box (zoom out to whole world), full-screen map + tap-to-toggle pull-up panel on portrait phones.
+- [x] #5 Bigger phone map: start view fills the box (zoom out to whole world), full-screen map + tap-to-toggle pull-up panel on portrait phones.
 - Deferred: search/filter until ~60+ entries; neighborhood grouping at ~15+ places per country; database only if someone else starts curating.
 
 ## Agent skills

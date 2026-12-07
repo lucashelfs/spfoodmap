@@ -14,13 +14,14 @@
       <button type="button" data-lang="en">EN</button>
       <button type="button" data-lang="es">ES</button>
     </div>
-    <h1 id="title">World Food Map of São Paulo</h1>
+    <h1><span id="title">World Food Map of São Paulo</span><span id="title-short"></span></h1>
     <p id="subtitle">Click a country to see restaurants in São Paulo serving that cuisine.</p>
   </header>
   <div id="layout">
     <div id="map"><button type="button" id="reset-zoom" hidden></button></div>
-    <aside id="panel">
-      <p class="hint">Click a highlighted country on the map.</p>
+    <aside id="panel" data-sheet="collapsed">
+      <button type="button" id="sheet-handle"></button>
+      <div id="panel-body"></div>
     </aside>
   </div>
 
