@@ -114,20 +114,25 @@ function renderPanel() {
   panel.append(...restaurants.map(restaurantCard));
 }
 
+// Selecting the already-selected country (or null) deselects and zooms back to the whole world.
 function select(code) {
-  selectedCode = code;
-  g.selectAll("path").classed("selected", (d) => d.properties.iso_a2 === code);
+  selectedCode = code === selectedCode ? null : code;
+  g.selectAll("path").classed("selected", (d) => d.properties.iso_a2 === selectedCode);
   g.selectAll("path.selected").raise();
 
-  const f = featureByCode[code];
+  let target = d3.zoomIdentity;
+  const f = featureByCode[selectedCode];
   if (f) {
     // Zoom so small countries become big enough to see and tap.
     const [[x0, y0], [x1, y1]] = path.bounds(f);
     const k = Math.max(1, Math.min(MAX_ZOOM, 0.8 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
-    const target = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
-    svg.transition().duration(750)
-      .call(zoom.transform, zoom.constrain()(target, [[0, 0], [W, H]], zoom.translateExtent()));
+    target = zoom.constrain()(
+      d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2),
+      [[0, 0], [W, H]],
+      zoom.translateExtent()
+    );
   }
+  svg.transition().duration(750).call(zoom.transform, target);
   renderPanel();
 }
 
@@ -187,7 +192,7 @@ async function main() {
       resetBtn.hidden = event.transform.k === 1; // translateExtent forces x=y=0 at k=1
     });
   svg.call(zoom);
-  resetBtn.addEventListener("click", () => svg.transition().duration(750).call(zoom.transform, d3.zoomIdentity));
+  resetBtn.addEventListener("click", () => select(null));
 
   g.selectAll("path")
     .data(countries.features)
