@@ -16,7 +16,7 @@ No backend, no build step, no framework. Data is hand-curated in a JSON file.
 uv run python -m http.server 8000
 ```
 
-Run from the repo root (works from any subdirectory too, since data paths are relative). Then open http://localhost:8000/src/.
+Run from the repo root, then open http://localhost:8000/.
 
 ## Stack
 

@@ -4,9 +4,9 @@ Project: interactive world map, click a country → see curated São Paulo resta
 
 ## Stack (deliberate, keep it this way until there's a real reason not to)
 
-- Plain HTML/CSS/JS in `src/`, no framework, no bundler, no npm. Deployed on GitHub Pages at https://lucashelfs.github.io/spfoodmap/ (also https://helfs.me/spfoodmap/) — separate repo from the `lucashelfs.github.io` user-site repo, see `docs/SPEC.md` for the deploy setup.
-- D3.js (v7, `d3-geo` + `d3-selection`) loaded from CDN with SRI hash (`src/index.html`) — draws the world map as SVG paths from the GeoJSON, no basemap tiles. Chosen over Leaflet: no tile server/API-key dependency, pure SVG fits a static GH Pages deploy.
-- Data loaded client-side via `d3.json()` (also plain `fetch()` under the hood) from static files in `data/`, using relative paths (`../data/...`) so it works regardless of server root or GH Pages subpath.
+- Plain HTML/CSS/JS at the repo root (`index.html`, `app.js`, `style.css`), no framework, no bundler, no npm. Deployed on GitHub Pages at https://lucashelfs.github.io/spfoodmap/ (also https://helfs.me/spfoodmap/) — separate repo from the `lucashelfs.github.io` user-site repo, see `docs/SPEC.md` for the deploy setup.
+- D3.js (v7, `d3-geo` + `d3-selection`) loaded from CDN with SRI hash (`index.html`) — draws the world map as SVG paths from the GeoJSON, no basemap tiles. Chosen over Leaflet: no tile server/API-key dependency, pure SVG fits a static GH Pages deploy.
+- Data loaded client-side via `d3.json()` (also plain `fetch()` under the hood) from static files in `data/`, using relative paths (`data/...`) so it works under the GH Pages subpath.
 - Run locally with `uv run python -m http.server` from the repo root — `file://` won't work because loading local JSON is blocked. `pyproject.toml` has zero dependencies (stdlib `http.server` is enough); don't add deps unless the project actually needs a Python package.
 
 Don't introduce React/Vite/webpack/etc. for this project unless the scope genuinely outgrows plain JS (e.g. real component state complexity). Don't add a backend/database until curation volume or multi-user editing actually requires it. Don't add basemap tiles back without checking the provider's usage policy allows unauthenticated hotlinking (OSM's own tile server blocks it, CARTO's free tier isn't guaranteed either) — SVG-only has worked fine so far.
@@ -16,8 +16,9 @@ Don't introduce React/Vite/webpack/etc. for this project unless the scope genuin
 - `data/restaurants.json` — the curated restaurant list. Schema in `docs/DATA_SCHEMA.md`. Use the `add-restaurant` skill (`.claude/skills/add-restaurant/`) to add an entry from a prose description instead of hand-editing the JSON.
 - `data/countries-110m.geojson` — world country borders, trimmed to four properties per feature: `name` (English), `name_pt`, `name_es`, `iso_a2` (ISO 3166-1 alpha-2, from Natural Earth's `ISO_A2_EH` field — see Conventions). Source: Natural Earth 110m via nvkelso/natural-earth-vector, public domain.
 - `docs/COUNTRIES.md` — generated reference table of every valid `countryCode`. Regenerate from `countries-110m.geojson` if that file changes.
-- `src/app.js` — loads both JSON files, renders the D3 SVG map, highlights countries present in `restaurants.json`, `select()` (map click or panel country-list button) highlights + zooms to the country and renders the side panel, handles PT/EN/ES language switching (`STRINGS`, `setLang()`). Map lives in a fixed SVG `viewBox`, so the browser handles resize/rotation — don't add resize handlers or re-fit the projection. Map colors/hover live in `style.css`, not JS.
-- `src/index.html` / `src/style.css` — page shell + styling.
+- `app.js` — loads both JSON files, renders the D3 SVG map, highlights countries present in `restaurants.json`, `select()` (map click or panel country-list button) highlights + zooms to the country and renders the side panel, handles PT/EN/ES language switching (`STRINGS`, `setLang()`). Map lives in a fixed SVG `viewBox`, so the browser handles resize/rotation — don't add resize handlers or re-fit the projection. Map colors/hover live in `style.css`, not JS.
+- `index.html` / `style.css` — page shell + styling.
+- `src/index.html` — redirect stub only, keeps old `…/src/…#XX` links working (forwards the hash). Don't put app code back in `src/`.
 
 ## Conventions
 
@@ -30,9 +31,14 @@ Don't introduce React/Vite/webpack/etc. for this project unless the scope genuin
 
 ## Roadmap / next steps (update this as work progresses)
 
-- [ ] Replace placeholder restaurant entries in `data/restaurants.json` with real curated picks (in all 3 languages for `notes`).
-- [ ] Search/filter UI in the panel.
-- [ ] If curation grows past a few dozen entries or needs multi-user editing, revisit the "no database" decision above.
+Goal: share the site on a food subreddit once curated (~20–25 places, ~12–15 countries). Only the owner curates; only places they've eaten at. Reddit suggestions → GitHub issues labelled `needs-triage`.
+
+- [x] Replace placeholder restaurant entries with real curated picks.
+- [x] #1 Serve the page from the repo root (clean share URL).
+- [ ] #2 Shareable country links (`#JP`), maps links, tags and price on cards. Blocked by #1.
+- [ ] #3 Link preview tags + screenshot. Screenshot once the map is well filled.
+- [ ] #4 Batch support in the `add-restaurant` skill.
+- Deferred: search/filter until ~60+ entries; neighborhood grouping at ~15+ places per country; database only if someone else starts curating.
 
 ## Agent skills
 

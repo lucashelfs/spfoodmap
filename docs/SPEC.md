@@ -14,10 +14,11 @@ spfoodmap/
   data/
     restaurants.json      # curated restaurant list
     countries-110m.geojson # world country polygons
+  index.html
+  style.css
+  app.js
   src/
-    index.html
-    style.css
-    app.js
+    index.html            # redirect stub: old /src/ links → / (keeps #hash)
   docs/
     DATA_SCHEMA.md
     COUNTRIES.md          # reference table of valid countryCode values
@@ -45,9 +46,9 @@ Runtime deps: D3.js v7 (`d3.min.js`), loaded from unpkg CDN with a Subresource I
 
 **`data/countries-110m.geojson`** — Natural Earth 110m admin-0 country polygons, sourced from nvkelso/natural-earth-vector (public domain), trimmed down to four properties per feature: `name` (English), `name_pt`, `name_es`, `iso_a2`. ~260KB. `iso_a2` is taken from Natural Earth's `ISO_A2_EH` field, not `ISO_A2` — the latter is `-99` for France, Norway, and a few others due to a disputed-territory data quirk in the source dataset.
 
-Both files are fetched client-side at page load via `d3.json()`, in parallel (`Promise.all`), with relative paths (`../data/...`) so it works regardless of what directory the static server's root is, and under a GitHub Pages subpath.
+Both files are fetched client-side at page load via `d3.json()`, in parallel (`Promise.all`), with relative paths (`data/...`) so it works under a GitHub Pages subpath.
 
-## Rendering (`src/app.js`)
+## Rendering (`app.js`)
 
 1. Loads both JSON files, indexes restaurants by `countryCode` into an object (`byCountry`) and features by `iso_a2` (`featureByCode`, skipping the `-99` features Northern Cyprus/Somaliland, which aren't selectable). Antarctica (`AQ`) is dropped before drawing.
 2. Builds a D3 geo projection (`d3.geoNaturalEarth1().fitWidth(960, …)`) and a `d3.geoPath`. The map is drawn **once** into a fixed `viewBox` (`0 0 960 H`, H computed from the bounds); the SVG is `width/height: 100%` and the browser scales it. Resizing/rotating needs no JS, and the zoom transform stays valid because it's in viewBox units. The viewBox aspect ratio is also exposed as the `--map-ratio` CSS variable on `#map`.
@@ -63,17 +64,17 @@ Three languages: `pt`, `en`, `es`. `STRINGS` object in `app.js` holds UI chrome 
 
 Country names are localized via `name`/`name_pt`/`name_es` on each GeoJSON feature (sourced from Natural Earth's multilingual name fields). Restaurant `notes` is a per-language object, falling back to `en` if the current language is missing. Other restaurant fields (`name`, `cuisine`, `neighborhood`, `address`) are not translated — single value as curated.
 
-## Styling (`src/style.css`)
+## Styling (`style.css`)
 
 Flex layout: header bar (with the language switcher absolutely positioned top-right), then a row of `#map` (flex: 1, `min-width: 0` so it can shrink below the sidebar's width instead of forcing horizontal scroll) + `#panel` (fixed 320px side panel, scrollable). In portrait below 700px width, `#layout` switches to a column: map on top sized by `aspect-ratio: var(--map-ratio)` (exactly as tall as the drawing, no empty ocean), panel fills the rest. On short screens (`max-height: 500px`, i.e. phone landscape) the header is compacted (subtitle hidden) and the panel narrows to 260px. Uses `100dvh` (dynamic viewport height, mobile-safe) with a `100vh` fallback for older browsers. No CSS framework.
 
 ## Local dev
 
-`uv run python -m http.server` from the repo root (uv only manages the Python version/venv; zero project dependencies — stdlib `http.server` is the whole "backend"). Must run from repo root, not `src/`, so relative data paths resolve. Open `http://localhost:<port>/src/`.
+`uv run python -m http.server` from the repo root (uv only manages the Python version/venv; zero project dependencies — stdlib `http.server` is the whole "backend"). Must run from repo root so relative data paths resolve. Open `http://localhost:<port>/`.
 
 ## Deploy target
 
-Live on GitHub Pages: `https://lucashelfs.github.io/spfoodmap/` (redirects to `src/index.html` via a root `index.html`), also reachable at `https://helfs.me/spfoodmap/` since that custom domain auto-extends to project sites. Separate repo from the `lucashelfs.github.io` user-site repo, deployed via GitHub's "Deploy from a branch" (branch `main`, folder `/ root`). `.nojekyll` at repo root disables Jekyll processing (it was auto-rendering `README.md` as the homepage before this was added).
+Live on GitHub Pages: `https://lucashelfs.github.io/spfoodmap/` (page served from the repo root; old `src/` links redirect there, keeping the `#hash`), also reachable at `https://helfs.me/spfoodmap/` since that custom domain auto-extends to project sites. Separate repo from the `lucashelfs.github.io` user-site repo, deployed via GitHub's "Deploy from a branch" (branch `main`, folder `/ root`). `.nojekyll` at repo root disables Jekyll processing (it was auto-rendering `README.md` as the homepage before this was added).
 
 ## Known gaps / not built
 

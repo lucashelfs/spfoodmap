@@ -159,8 +159,8 @@ document.querySelectorAll("#lang-switcher button").forEach((btn) => {
 
 async function main() {
   const [countries, restaurants] = await Promise.all([
-    d3.json("../data/countries-110m.geojson"),
-    d3.json("../data/restaurants.json"),
+    d3.json("data/countries-110m.geojson"),
+    d3.json("data/restaurants.json"),
   ]);
 
   // No Antarctica: it eats ~15% of the height and nobody serves Antarctic food.
