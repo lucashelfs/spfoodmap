@@ -13,10 +13,9 @@ const SUPPORTED_LANGS = ["pt", "en", "es"];
 const STRINGS = {
   en: {
     title: "World Food Map of São Paulo",
-    titleShort: "World Food Map · SP",
+    titleShort: "World Food in SP",
     sheet: "Expand or shrink the list",
-    subtitle: "Click a country to see restaurants in São Paulo serving that cuisine.",
-    hint: "Pick a highlighted country on the map or in the list above.",
+    hint: "Places in São Paulo I've eaten at, sorted by where their food comes from. Pick a blue country on the map or in the list above.",
     countries: "Countries with restaurants",
     reset: "Reset map",
     empty: "No restaurants curated for this country yet.",
@@ -26,10 +25,9 @@ const STRINGS = {
   },
   pt: {
     title: "Mapa Mundi da Gastronomia em São Paulo",
-    titleShort: "Gastronomia do Mundo · SP",
+    titleShort: "Gastronomia do Mundo em SP",
     sheet: "Expandir ou recolher a lista",
-    subtitle: "Clique em um país para ver restaurantes em São Paulo com aquela culinária.",
-    hint: "Escolha um país destacado no mapa ou na lista acima.",
+    hint: "Lugares em São Paulo onde já comi, organizados pelo país de origem da cozinha. Escolha um país azul no mapa ou na lista acima.",
     countries: "Países com restaurantes",
     reset: "Redefinir mapa",
     empty: "Nenhum restaurante cadastrado para este país ainda.",
@@ -39,10 +37,9 @@ const STRINGS = {
   },
   es: {
     title: "Mapa Mundial de la Gastronomía en São Paulo",
-    titleShort: "Gastronomía del Mundo · SP",
+    titleShort: "Gastronomía del Mundo en SP",
     sheet: "Expandir o contraer la lista",
-    subtitle: "Haz clic en un país para ver restaurantes en São Paulo con esa cocina.",
-    hint: "Elige un país destacado en el mapa o en la lista de arriba.",
+    hint: "Lugares en São Paulo donde ya comí, ordenados por el país de origen de su cocina. Elige un país azul en el mapa o en la lista de arriba.",
     countries: "Países con restaurantes",
     reset: "Restablecer mapa",
     empty: "Todavía no hay restaurantes para este país.",
@@ -71,7 +68,6 @@ const sheetHandle = document.getElementById("sheet-handle");
 const mapEl = document.getElementById("map");
 const titleEl = document.getElementById("title");
 const titleShortEl = document.getElementById("title-short");
-const subtitleEl = document.getElementById("subtitle");
 const resetBtn = document.getElementById("reset-zoom");
 
 let selectedCode = null;
@@ -98,17 +94,21 @@ function el(tag, className, text) {
 }
 
 function restaurantCard(r) {
-  const div = el("div", "restaurant-card");
+  const div = el("article", "restaurant-card");
   const notes = r.notes && (r.notes[currentLang] || r.notes.en);
-  const meta = el("p", "meta", `${r.cuisine} — ${r.neighborhood}`);
+  // Name as a São Paulo street plate: district line on top, name below.
+  const plate = el("div", "plate");
+  plate.append(el("span", "plate-area", r.neighborhood), el("h3", null, r.name));
+  const meta = el("p", "meta");
+  meta.append(el("span", null, r.cuisine));
   if (r.price >= 1 && r.price <= 4) {
     const price = el("span", "price", "$".repeat(r.price));
     price.title = t("price")[r.price - 1];
     price.setAttribute("role", "img");
     price.setAttribute("aria-label", price.title);
-    meta.append(" · ", price);
+    meta.append(price);
   }
-  div.append(el("h3", null, r.name), meta, el("p", "meta", r.address.split(" - ")[0]));
+  div.append(plate, meta, el("p", "address", r.address.split(" - ")[0]));
   if (notes) div.append(el("p", "notes", notes));
   if (r.tags?.length) {
     const tags = el("ul", "tags");
@@ -232,7 +232,6 @@ function applyStaticText() {
   titleEl.textContent = t("title");
   titleShortEl.textContent = t("titleShort");
   sheetHandle.setAttribute("aria-label", t("sheet"));
-  subtitleEl.textContent = t("subtitle");
   resetBtn.textContent = t("reset");
   document.querySelectorAll("#lang-switcher button").forEach((btn) => {
     btn.classList.toggle("active", btn.dataset.lang === currentLang);
