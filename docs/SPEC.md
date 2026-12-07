@@ -49,23 +49,23 @@ Both files are fetched client-side at page load via `d3.json()`, in parallel (`P
 
 ## Rendering (`src/app.js`)
 
-1. Loads both JSON files, indexes restaurants by `countryCode` into an object (`byCountry`).
-2. Builds a D3 geo projection (`d3.geoNaturalEarth1()`) fit to the `#map` container's size, and a `d3.geoPath` generator from it.
-3. Draws one SVG `<path>` per GeoJSON feature inside a `<g>` (all appended to an `<svg>` sized to the container).
+1. Loads both JSON files, indexes restaurants by `countryCode` into an object (`byCountry`) and features by `iso_a2` (`featureByCode`, skipping the `-99` features Northern Cyprus/Somaliland, which aren't selectable). Antarctica (`AQ`) is dropped before drawing.
+2. Builds a D3 geo projection (`d3.geoNaturalEarth1().fitWidth(960, …)`) and a `d3.geoPath`. The map is drawn **once** into a fixed `viewBox` (`0 0 960 H`, H computed from the bounds); the SVG is `width/height: 100%` and the browser scales it. Resizing/rotating needs no JS, and the zoom transform stays valid because it's in viewBox units. The viewBox aspect ratio is also exposed as the `--map-ratio` CSS variable on `#map`.
+3. Draws one SVG `<path>` per GeoJSON feature inside a `<g>`.
 4. **No basemap tiles.** Ocean/background is a flat CSS color (`#cfe8f3`) on `#map`; only country shapes are drawn. This is deliberate — raster tile providers (tried: OSM direct, CARTO) either blocked hotlinking or required auth; SVG-only avoids that whole class of dependency.
-5. Countries with restaurant data fill green (`#5cb87a`), others gray (`#ccc`); hover darkens the fill (`#3f9c62`) only for countries with data; cursor is `pointer` only over countries with data.
-6. Click on a country stores it as `selectedFeature` and calls `renderPanel()`, which rebuilds the `#panel` DOM: localized country name as heading, one `.restaurant-card` per restaurant, or an empty-state message if none curated. The clicked path's border is also highlighted (`#1a1a1a`, 2px, scaled inversely with zoom like the default stroke) and `raise()`d above its neighbors so the outline isn't clipped; the previous selection's border resets to default.
-7. Zoom/pan: `d3.zoom()` attached to the `<svg>`, scale range 1–8, drag to pan, scroll/pinch to zoom. Stroke width is rescaled inversely to zoom level (`0.5 / k`) so borders stay visually constant thickness at any zoom. On window resize, only the SVG's width/height are updated — the projection is *not* re-fit and zoom/pan state is *not* reset, so the view stays put (Google Maps-style) instead of snapping back on every resize.
+5. Fills, strokes and hover are pure CSS (`style.css`): paths with data get class `has-data` (green `#5cb87a`, pointer cursor); hover darkening (`#3f9c62`) only applies under `@media (hover: hover)` so taps don't leave it stuck on touch screens. `vector-effect: non-scaling-stroke` keeps borders the same thickness at any zoom.
+6. `select(code)` — called from a map click or a country-list button — stores `selectedCode`, toggles the `selected` class (dark 2px border, `raise()`d), **zooms to the country's bounds** (animated, max 12×, clamped by `zoom.constrain()`), and calls `renderPanel()`. The panel always starts with a list of countries that have restaurants (`.country-list`, buttons with `aria-pressed`), which also covers keyboard users and countries too small to tap; then the localized country name, one `.restaurant-card` per restaurant, or an empty state. Countries missing from the 110m data (e.g. `SG`, `HK`, `MT`) still work from the list, named via `Intl.DisplayNames`. The panel is built with `textContent`, never `innerHTML`.
+7. Zoom/pan: `d3.zoom()` on the `<svg>`, scale 1–12, `translateExtent` = the viewBox so the world can't be panned off-screen.
 
 ## Internationalization
 
-Three languages: `pt`, `en`, `es`. `STRINGS` object in `app.js` holds UI chrome text (title, subtitle, hint, empty state, load error). Language resolution order: `localStorage["spfoodmap-lang"]` override → `navigator.language` prefix if it's one of the 3 → `en` fallback. Toggle buttons in the header (`#lang-switcher`) call `setLang()`, which persists the choice and re-renders both the static chrome and the panel.
+Three languages: `pt`, `en`, `es`. `STRINGS` object in `app.js` holds UI chrome text (title, subtitle, hint, country-list label, empty state, load error). Language resolution order: `localStorage["spfoodmap-lang"]` override → `navigator.language` prefix if it's one of the 3 → `en` fallback. Toggle buttons in the header (`#lang-switcher`) call `setLang()`, which persists the choice and re-renders both the static chrome and the panel.
 
 Country names are localized via `name`/`name_pt`/`name_es` on each GeoJSON feature (sourced from Natural Earth's multilingual name fields). Restaurant `notes` is a per-language object, falling back to `en` if the current language is missing. Other restaurant fields (`name`, `cuisine`, `neighborhood`, `address`) are not translated — single value as curated.
 
 ## Styling (`src/style.css`)
 
-Flex layout: header bar (with the language switcher absolutely positioned top-right), then a row of `#map` (flex: 1, `min-width: 0` so it can shrink below the sidebar's width instead of forcing horizontal scroll) + `#panel` (fixed 320px side panel, scrollable). Below 700px width, `#layout` switches to a column: map on top (60dvh), panel below (35dvh). Uses `100dvh` (dynamic viewport height, mobile-safe) with a `100vh` fallback for older browsers. No CSS framework.
+Flex layout: header bar (with the language switcher absolutely positioned top-right), then a row of `#map` (flex: 1, `min-width: 0` so it can shrink below the sidebar's width instead of forcing horizontal scroll) + `#panel` (fixed 320px side panel, scrollable). In portrait below 700px width, `#layout` switches to a column: map on top sized by `aspect-ratio: var(--map-ratio)` (exactly as tall as the drawing, no empty ocean), panel fills the rest. On short screens (`max-height: 500px`, i.e. phone landscape) the header is compacted (subtitle hidden) and the panel narrows to 260px. Uses `100dvh` (dynamic viewport height, mobile-safe) with a `100vh` fallback for older browsers. No CSS framework.
 
 ## Local dev
 

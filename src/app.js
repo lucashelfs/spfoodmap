@@ -1,9 +1,8 @@
-const DEFAULT_FILL = "#ccc";
-const HAS_DATA_FILL = "#5cb87a";
-const HOVER_FILL = "#3f9c62";
-const STROKE = "#888";
-const SELECTED_STROKE = "#1a1a1a";
-const SELECTED_STROKE_WIDTH = 2;
+// Map is drawn once into a fixed W×H viewBox; the browser scales it to any screen size,
+// so resizing/rotating never needs a re-fit and the zoom transform stays valid.
+const W = 960;
+const MAX_ZOOM = 12;
+const NO_CODE = "-99"; // Natural Earth's code for Northern Cyprus / Somaliland
 const LANG_KEY = "spfoodmap-lang";
 const SUPPORTED_LANGS = ["pt", "en", "es"];
 
@@ -11,21 +10,24 @@ const STRINGS = {
   en: {
     title: "World Food Map of São Paulo",
     subtitle: "Click a country to see restaurants in São Paulo serving that cuisine.",
-    hint: "Click a highlighted country on the map.",
+    hint: "Tap a highlighted country on the map, or pick one above.",
+    countries: "Countries with restaurants",
     empty: "No restaurants curated for this country yet.",
     loadError: "Failed to load map data",
   },
   pt: {
     title: "Mapa Mundi da Gastronomia em São Paulo",
     subtitle: "Clique em um país para ver restaurantes em São Paulo com aquela culinária.",
-    hint: "Clique em um país destacado no mapa.",
+    hint: "Toque em um país destacado no mapa ou escolha um acima.",
+    countries: "Países com restaurantes",
     empty: "Nenhum restaurante cadastrado para este país ainda.",
     loadError: "Falha ao carregar os dados do mapa",
   },
   es: {
     title: "Mapa Mundial de la Gastronomía en São Paulo",
     subtitle: "Haz clic en un país para ver restaurantes en São Paulo con esa cocina.",
-    hint: "Haz clic en un país destacado en el mapa.",
+    hint: "Toca un país destacado en el mapa o elige uno arriba.",
+    countries: "Países con restaurantes",
     empty: "Todavía no hay restaurantes para este país.",
     loadError: "Error al cargar los datos del mapa",
   },
@@ -44,57 +46,85 @@ function t(key) {
   return STRINGS[currentLang][key];
 }
 
-function countryName(feature) {
-  const p = feature.properties;
-  return (currentLang === "pt" && p.name_pt) || (currentLang === "es" && p.name_es) || p.name;
-}
-
 const panel = document.getElementById("panel");
 const mapEl = document.getElementById("map");
 const titleEl = document.getElementById("title");
 const subtitleEl = document.getElementById("subtitle");
 
-let selectedFeature = null;
+let selectedCode = null;
 let byCountry = {};
+let featureByCode = {};
+let svg, g, zoom, path, H;
+
+// Natural Earth 110m lacks micro-states (e.g. SG, HK, MT): fall back to the browser's region names.
+function countryName(code) {
+  const p = featureByCode[code]?.properties;
+  return (
+    (p && ((currentLang === "pt" && p.name_pt) || (currentLang === "es" && p.name_es) || p.name)) ||
+    new Intl.DisplayNames([currentLang], { type: "region" }).of(code)
+  );
+}
+
+function el(tag, className, text) {
+  const e = document.createElement(tag);
+  if (className) e.className = className;
+  if (text != null) e.textContent = text;
+  return e;
+}
 
 function restaurantCard(r) {
-  const div = document.createElement("div");
-  div.className = "restaurant-card";
+  const div = el("div", "restaurant-card");
   const notes = r.notes && (r.notes[currentLang] || r.notes.en);
-  div.innerHTML = `
-    <h3>${r.name}</h3>
-    <p class="meta">${r.cuisine} — ${r.neighborhood}</p>
-    <p class="meta">${r.address}</p>
-    ${notes ? `<p class="notes">${notes}</p>` : ""}
-  `;
+  div.append(el("h3", null, r.name), el("p", "meta", `${r.cuisine} — ${r.neighborhood}`), el("p", "meta", r.address));
+  if (notes) div.append(el("p", "notes", notes));
   return div;
 }
 
+function countryList() {
+  const nav = el("nav", "country-list");
+  nav.setAttribute("aria-label", t("countries"));
+  Object.keys(byCountry)
+    .sort((a, b) => countryName(a).localeCompare(countryName(b), currentLang))
+    .forEach((code) => {
+      const btn = el("button", null, `${countryName(code)} (${byCountry[code].length})`);
+      btn.type = "button";
+      btn.setAttribute("aria-pressed", code === selectedCode);
+      btn.addEventListener("click", () => select(code));
+      nav.append(btn);
+    });
+  return nav;
+}
+
 function renderPanel() {
-  panel.innerHTML = "";
-
-  if (!selectedFeature) {
-    const p = document.createElement("p");
-    p.className = "hint";
-    p.textContent = t("hint");
-    panel.appendChild(p);
+  panel.replaceChildren(countryList());
+  if (!selectedCode) {
+    panel.append(el("p", "hint", t("hint")));
     return;
   }
-
-  const restaurants = byCountry[selectedFeature.properties.iso_a2] || [];
-
-  const h2 = document.createElement("h2");
-  h2.textContent = countryName(selectedFeature);
-  panel.appendChild(h2);
-
+  panel.append(el("h2", null, countryName(selectedCode)));
+  const restaurants = byCountry[selectedCode] || [];
   if (!restaurants.length) {
-    const p = document.createElement("p");
-    p.className = "empty";
-    p.textContent = t("empty");
-    panel.appendChild(p);
+    panel.append(el("p", "empty", t("empty")));
     return;
   }
-  restaurants.forEach((r) => panel.appendChild(restaurantCard(r)));
+  panel.append(...restaurants.map(restaurantCard));
+}
+
+function select(code) {
+  selectedCode = code;
+  g.selectAll("path").classed("selected", (d) => d.properties.iso_a2 === code);
+  g.selectAll("path.selected").raise();
+
+  const f = featureByCode[code];
+  if (f) {
+    // Zoom so small countries become big enough to see and tap.
+    const [[x0, y0], [x1, y1]] = path.bounds(f);
+    const k = Math.max(1, Math.min(MAX_ZOOM, 0.8 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+    const target = d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2);
+    svg.transition().duration(750)
+      .call(zoom.transform, zoom.constrain()(target, [[0, 0], [W, H]], zoom.translateExtent()));
+  }
+  renderPanel();
 }
 
 function applyStaticText() {
@@ -123,6 +153,11 @@ async function main() {
     d3.json("../data/restaurants.json"),
   ]);
 
+  // No Antarctica: it eats ~15% of the height and nobody serves Antarctic food.
+  countries.features = countries.features.filter((f) => f.properties.iso_a2 !== "AQ");
+  featureByCode = Object.fromEntries(
+    countries.features.filter((f) => f.properties.iso_a2 !== NO_CODE).map((f) => [f.properties.iso_a2, f])
+  );
   byCountry = restaurants.reduce((acc, r) => {
     (acc[r.countryCode] ??= []).push(r);
     return acc;
@@ -131,65 +166,31 @@ async function main() {
   applyStaticText();
   renderPanel();
 
-  const projection = d3.geoNaturalEarth1();
-  const path = d3.geoPath(projection);
+  const projection = d3.geoNaturalEarth1().fitWidth(W, countries);
+  path = d3.geoPath(projection);
+  H = Math.ceil(path.bounds(countries)[1][1]);
+  mapEl.style.setProperty("--map-ratio", `${W} / ${H}`);
 
-  const svg = d3.select("#map").append("svg");
-  const g = svg.append("g").attr("stroke-width", 0.5);
-
-  let selectedPath = null;
-  let currentZoomK = 1;
-
-  const zoom = d3
+  svg = d3.select("#map").append("svg").attr("viewBox", `0 0 ${W} ${H}`);
+  g = svg.append("g");
+  zoom = d3
     .zoom()
-    .scaleExtent([1, 8])
-    .on("zoom", (event) => {
-      currentZoomK = event.transform.k;
-      g.attr("transform", event.transform);
-      g.attr("stroke-width", 0.5 / currentZoomK);
-      if (selectedPath) selectedPath.attr("stroke-width", SELECTED_STROKE_WIDTH / currentZoomK);
-    });
-
+    .scaleExtent([1, MAX_ZOOM])
+    .translateExtent([[0, 0], [W, H]])
+    .on("zoom", (event) => g.attr("transform", event.transform));
   svg.call(zoom);
-
-  function fit() {
-    const width = mapEl.clientWidth;
-    const height = mapEl.clientHeight;
-    svg.attr("width", width).attr("height", height);
-    projection.fitSize([width, height], countries);
-    g.selectAll("path").attr("d", path);
-  }
-
-  fit();
-
-  // Only grow/shrink the viewport on resize — keep the current pan/zoom in place,
-  // don't re-fit the projection (that's what made the map jump/reset).
-  window.addEventListener("resize", () => {
-    svg.attr("width", mapEl.clientWidth).attr("height", mapEl.clientHeight);
-  });
 
   g.selectAll("path")
     .data(countries.features)
     .join("path")
     .attr("d", path)
-    .attr("fill", (d) => (byCountry[d.properties.iso_a2] ? HAS_DATA_FILL : DEFAULT_FILL))
-    .attr("stroke", STROKE)
-    .style("cursor", (d) => (byCountry[d.properties.iso_a2] ? "pointer" : "default"))
-    .on("mouseover", function (event, d) {
-      if (byCountry[d.properties.iso_a2]) d3.select(this).attr("fill", HOVER_FILL);
-    })
-    .on("mouseout", function (event, d) {
-      d3.select(this).attr("fill", byCountry[d.properties.iso_a2] ? HAS_DATA_FILL : DEFAULT_FILL);
-    })
-    .on("click", function (event, d) {
-      if (selectedPath) selectedPath.attr("stroke", STROKE).attr("stroke-width", null);
-      selectedPath = d3.select(this).attr("stroke", SELECTED_STROKE).attr("stroke-width", SELECTED_STROKE_WIDTH / currentZoomK).raise();
-      selectedFeature = d;
-      renderPanel();
+    .classed("has-data", (d) => d.properties.iso_a2 in byCountry)
+    .on("click", (event, d) => {
+      if (d.properties.iso_a2 !== NO_CODE) select(d.properties.iso_a2);
     });
 }
 
 main().catch((err) => {
-  panel.innerHTML = `<p class="empty">${t("loadError")}: ${err.message}</p>`;
+  panel.replaceChildren(el("p", "empty", `${t("loadError")}: ${err.message}`));
   console.error(err);
 });
