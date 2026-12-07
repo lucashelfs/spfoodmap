@@ -35,9 +35,9 @@ Goal: share the site on a food subreddit once curated (~20–25 places, ~12–15
 
 - [x] Replace placeholder restaurant entries with real curated picks.
 - [x] #1 Serve the page from the repo root (clean share URL).
-- [ ] #2 Shareable country links (`#JP`), maps links, tags and price on cards. Blocked by #1.
+- [x] #2 Shareable country links (`#JP`), maps links, tags and price on cards. Blocked by #1.
 - [ ] #3 Link preview tags + screenshot. Screenshot once the map is well filled.
-- [ ] #4 Batch support in the `add-restaurant` skill.
+- [x] #4 Batch support in the `add-restaurant` skill.
 - Deferred: search/filter until ~60+ entries; neighborhood grouping at ~15+ places per country; database only if someone else starts curating.
 
 ## Agent skills
